@@ -13,6 +13,7 @@ wheels/
 .env.*
 !.env.example
 
+ARCHITECTURE.md
 BRAINSTORM.md
 LEARNING.md
 STACK.md
