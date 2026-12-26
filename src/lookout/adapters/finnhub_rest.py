@@ -2,12 +2,12 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from httpx2 import Client
+from httpx2 import AsyncClient
 
 from lookout.core.models import Quote
 
 
-def get_quote(client: Client, ticker: str) -> Quote | None:
+async def get_quote(client: AsyncClient, ticker: str) -> Quote | None:
     """
     Fetch the latest quote for the given ticker from Finnhub.
 
@@ -21,7 +21,7 @@ def get_quote(client: Client, ticker: str) -> Quote | None:
     Returns:
         The latest quote for the ticker, or None if not available.
     """
-    response = client.get("/quote", params={"symbol": ticker})
+    response = await client.get("/quote", params={"symbol": ticker})
     response.raise_for_status()
     data = json.loads(response.text, parse_float=Decimal)
 
