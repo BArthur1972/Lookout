@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 
 from lookout.core.models import PriceTick
 
+MAX_BACKOFF_SECONDS = 60
+
 
 def parse_message(raw: str) -> list[PriceTick]:
     """
@@ -31,3 +33,14 @@ def parse_message(raw: str) -> list[PriceTick]:
         ]
     except (KeyError, TypeError, InvalidOperation) as error:
         raise ValueError(f"Invalid Finnhub message: {error!r}") from error
+
+
+# TODO: replace the own reconnect loop and this backoff with `async for ws in connect(url)`.
+def backoff_delay(attempt: int, jitter: float) -> float:
+    """
+    Return the seconds to wait before reconnect number attempt, counted from 0.
+
+    The wait doubles from 1 second and stops at MAX_BACKOFF_SECONDS. The jitter,
+    from 0 to 1 second, is added after the limit, so the longest wait is 61 seconds.
+    """
+    return min(MAX_BACKOFF_SECONDS, 2**attempt) + jitter
