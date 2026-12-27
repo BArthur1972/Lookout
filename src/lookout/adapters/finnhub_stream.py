@@ -23,7 +23,9 @@ def parse_message(raw: str) -> list[PriceTick]:
                 ticker=trade["s"],
                 price=Decimal(trade["p"]),
                 volume=Decimal(trade["v"]),
-                time=datetime.fromtimestamp(trade["t"] / 1000, tz=UTC),
+                time=datetime.fromtimestamp(
+                    trade["t"] / 1000, tz=UTC
+                ),  # Convert milliseconds to seconds
             )
             for trade in message["data"]
         ]
