@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from lookout.adapters.finnhub_stream import parse_message
+from lookout.adapters.finnhub_stream import backoff_delay, parse_message
 from lookout.core.models import PriceTick
 
 TRADE_TIME = datetime(2019, 12, 5, 6, 18, 11, 134000, tzinfo=UTC)
@@ -145,3 +145,38 @@ def test_one_bad_trade_in_a_message_rejects_the_whole_message() -> None:
 
     with pytest.raises(ValueError):
         parse_message(raw)
+
+
+@pytest.mark.parametrize(
+    ("attempt", "expected"),
+    [(0, 1), (1, 2), (2, 4), (3, 8), (4, 16), (5, 32), (6, 60), (7, 60)],
+    ids=[
+        "first",
+        "second",
+        "third",
+        "fourth",
+        "fifth",
+        "sixth",
+        "capped",
+        "stays_capped",
+    ],
+)
+def test_backoff_doubles_from_one_second_and_stops_at_sixty(
+    attempt: int, expected: int
+) -> None:
+    assert backoff_delay(attempt, jitter=0) == expected
+
+
+@pytest.mark.parametrize(
+    ("attempt", "jitter", "expected"),
+    [(0, 0.5, 1.5), (2, 0.25, 4.25), (7, 0.5, 60.5), (3, 0.999, 8.999)],
+    ids=["first", "third", "after_the_cap", "just_below_one"],
+)
+def test_backoff_adds_the_jitter_after_the_limit(
+    attempt: int, jitter: float, expected: float
+) -> None:
+    assert backoff_delay(attempt, jitter) == pytest.approx(expected)
+
+
+def test_backoff_does_not_overflow_after_many_attempts() -> None:
+    assert backoff_delay(10_000, jitter=0) == 60
