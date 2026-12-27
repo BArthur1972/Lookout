@@ -37,16 +37,7 @@ def should_fire(alert: Alert, state: AlertState | None, now: datetime) -> bool:
     if alert.rule.kind is not RuleKind.MOVE_FROM_PREVIOUS_CLOSE:
         return False
 
-    return _move_grew(state.last_change_percent, alert.change_percent)
-
-
-def _move_grew(last: Decimal | None, current: Decimal | None) -> bool:
-    if last is None or current is None:
-        return False
-
-    changed_sign = last * current < 0
-    doubled = abs(current) >= 2 * abs(last)
-    return changed_sign or doubled
+    return _move_grew_since_last_alert(state.last_change_percent, alert.change_percent)
 
 
 def evaluate(item: WatchItem, previous_close: Decimal, tick: PriceTick) -> list[Alert]:
@@ -61,17 +52,18 @@ def evaluate(item: WatchItem, previous_close: Decimal, tick: PriceTick) -> list[
     return [
         Alert(item.ticker, rule, tick.price, change_percent, tick.time)
         for rule in item.rules
-        if _is_true(rule, tick.price, change_percent)
+        if _is_triggered(rule, tick.price, change_percent)
     ]
 
 
 def _change_percent(price: Decimal, previous_close: Decimal) -> Decimal | None:
+    """Return the percent change from the previous close, or None if it is zero."""
     if previous_close == 0:
         return None
     return (price - previous_close) / previous_close * 100
 
 
-def _is_true(rule: Rule, price: Decimal, change_percent: Decimal | None) -> bool:
+def _is_triggered(rule: Rule, price: Decimal, change_percent: Decimal | None) -> bool:
     match rule.kind:
         case RuleKind.PRICE_ABOVE:
             return price >= rule.threshold
@@ -79,3 +71,13 @@ def _is_true(rule: Rule, price: Decimal, change_percent: Decimal | None) -> bool
             return price <= rule.threshold
         case RuleKind.MOVE_FROM_PREVIOUS_CLOSE:
             return change_percent is not None and abs(change_percent) >= rule.threshold
+
+
+def _move_grew_since_last_alert(last: Decimal | None, current: Decimal | None) -> bool:
+    """Return True if the move at least doubled or changed sign since the last alert."""
+    if last is None or current is None:
+        return False
+
+    changed_sign = last * current < 0
+    doubled = abs(current) >= 2 * abs(last)
+    return changed_sign or doubled
