@@ -1,9 +1,10 @@
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
-from lookout.core.models import Quote
+from lookout.core.models import Alert, AlertState, PriceTick, Quote, Rule, RuleKind
 
 
 def make_quote(
@@ -48,3 +49,35 @@ def test_timezone_aware_datetime_is_stored() -> None:
     quote = make_quote(time=timezone_aware_time)
 
     assert quote.time == timezone_aware_time
+
+
+NAIVE_TIME = datetime(2026, 12, 4, 21, 0)
+AWARE_TIME = datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
+RULE = Rule(RuleKind.PRICE_ABOVE, Decimal(130), timedelta(hours=1))
+
+
+@pytest.mark.parametrize(
+    ("factory", "field"),
+    [
+        (
+            lambda t: PriceTick("ANT", Decimal(126), Decimal(10), t),
+            "time",
+        ),
+        (
+            lambda t: Alert("ANT", RULE, Decimal(131), None, t),
+            "time",
+        ),
+        (
+            lambda t: AlertState("ANT", "ANT:PRICE_ABOVE:130", t, None),
+            "last_fired",
+        ),
+    ],
+    ids=["price_tick", "alert", "alert_state"],
+)
+def test_models_reject_naive_datetime(
+    factory: Callable[[datetime], object], field: str
+) -> None:
+    with pytest.raises(ValueError, match=field):
+        factory(NAIVE_TIME)
+
+    assert factory(AWARE_TIME) is not None
