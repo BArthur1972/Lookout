@@ -33,5 +33,7 @@ async def get_quote(client: AsyncClient, ticker: str) -> Quote | None:
         ticker=ticker,
         price=Decimal(data["c"]),
         previous_close=Decimal(data["pc"]),
-        time=datetime.fromtimestamp(data["t"], tz=UTC),
+        time=datetime.fromtimestamp(
+            data["t"], tz=UTC
+        ),  # Finnhub returns the timestamp in seconds
     )
