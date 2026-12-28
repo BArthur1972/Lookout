@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from typing import Protocol
 
-from lookout.core.models import PriceTick
+from lookout.core.models import AlertState, PriceTick
 
 
 class TradeSource(Protocol):
@@ -12,4 +12,20 @@ class TradeSource(Protocol):
         An implementation handles its own reconnects. The caller never sees a
         dropped connection.
         """
+        ...
+
+
+class Notifier(Protocol):
+    async def send(self, text: str) -> None:
+        """Deliver one message to the user."""
+        ...
+
+
+class AlertStateRepository(Protocol):
+    async def get(self, rule_key: str) -> AlertState | None:
+        """Return the state saved for the rule key, or None if there is none."""
+        ...
+
+    async def save(self, state: AlertState) -> None:
+        """Save the state. A state with the same rule key replaces the old one."""
         ...
