@@ -28,6 +28,7 @@ def parse_message(raw: str | bytes) -> list[PriceTick]:
     with a missing or invalid field, raises ValueError.
     """
     try:
+        # Whole numbers skip parse_float, so each field is wrapped in Decimal below.
         message = json.loads(raw, parse_float=Decimal)
         if message["type"] != "trade":
             return []
@@ -108,6 +109,7 @@ class FinnhubStream:
                     await self._subscribe(connection, tickers)
                     while True:
                         raw = await self._receive(connection)
+                        # Any message, even a ping, shows the connection works.
                         attempt = 0
                         for tick in _parse_or_skip(raw):
                             yield tick
@@ -116,6 +118,7 @@ class FinnhubStream:
                 if status_code in REFUSED_STATUS_CODES:
                     raise
                 logger.warning("Finnhub refused the connection: HTTP %s", status_code)
+            # TimeoutError means no message arrived for stale_after seconds.
             except (ConnectionClosed, OSError, TimeoutError) as error:
                 logger.warning("Lost the Finnhub connection: %s", type(error).__name__)
 
