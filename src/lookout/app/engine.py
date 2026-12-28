@@ -42,6 +42,7 @@ class Engine:
             if not should_fire(alert, state, tick.time):
                 continue
 
+            # Emit first: a crash then repeats an alert and never loses one.
             await emit(alert)
             await self._states.save(
                 AlertState(alert.ticker, key, tick.time, alert.change_percent)
