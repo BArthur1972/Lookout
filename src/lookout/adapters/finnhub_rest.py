@@ -23,6 +23,7 @@ async def get_quote(client: AsyncClient, ticker: str) -> Quote | None:
     """
     response = await client.get("/quote", params={"symbol": ticker})
     response.raise_for_status()
+    # Whole numbers skip parse_float, so each field is wrapped in Decimal below.
     data = json.loads(response.text, parse_float=Decimal)
 
     # Finnhub returns 0 for the timestamp if no quote is available.
