@@ -32,6 +32,7 @@ class Engine:
         if item is None:
             return
 
+        # Zero means unknown: price rules still run, and move rules are skipped.
         previous_close = self._previous_closes.get(tick.ticker, Decimal(0))
 
         for alert in evaluate(item, previous_close, tick):
