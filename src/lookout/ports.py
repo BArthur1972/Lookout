@@ -1,16 +1,16 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from typing import Protocol
 
 from lookout.core.models import AlertState, PriceTick
 
 
 class TradeSource(Protocol):
-    def ticks(self, tickers: set[str]) -> AsyncIterator[PriceTick]:
+    def ticks(self, tickers: set[str]) -> AsyncGenerator[PriceTick]:
         """
         Yield a tick for each trade of the tickers, until the caller cancels.
 
         An implementation handles its own reconnects. The caller never sees a
-        dropped connection.
+        dropped connection. The caller closes the generator with aclosing.
         """
         ...
 
