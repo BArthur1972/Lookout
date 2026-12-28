@@ -11,8 +11,8 @@ class Engine:
     Turn ticks into alerts.
 
     A tick runs the rules of its ticker. An alert that should fire goes to emit
-    first, and then its state is saved. A crash in between repeats an alert and
-    never loses one. The trade time is the clock for the cooldown.
+    first, and then its state is saved. A crash between the two steps repeats an
+    alert instead of losing it. The trade time is the clock for the cooldown.
     """
 
     def __init__(
@@ -42,7 +42,8 @@ class Engine:
             if not should_fire(alert, state, tick.time):
                 continue
 
-            # Emit first: a crash then repeats an alert and never loses one.
+            # Emit first. A crash before the save then repeats the alert
+            # instead of losing it.
             await emit(alert)
             await self._states.save(
                 AlertState(alert.ticker, key, tick.time, alert.change_percent)
