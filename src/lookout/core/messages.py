@@ -11,29 +11,31 @@ def format_alert(alert: Alert) -> str:
     from the previous close. The percent is left out when it is not known.
     A move alert without a percent raises ValueError.
     """
-    change = alert.change_percent
+    change_percent = alert.change_percent
     limit = _plain(alert.rule.threshold)
-    since_close = _since_close(change)
+    change_suffix = _change_suffix(change_percent)
 
     match alert.rule.kind:
         case RuleKind.PRICE_ABOVE:
             return (
-                f"{alert.ticker} is {alert.price:.2f}, at or above {limit}{since_close}"
+                f"{alert.ticker} is {alert.price:.2f}, "
+                f"at or above {limit}{change_suffix}"
             )
         case RuleKind.PRICE_BELOW:
             return (
-                f"{alert.ticker} is {alert.price:.2f}, at or below {limit}{since_close}"
+                f"{alert.ticker} is {alert.price:.2f}, "
+                f"at or below {limit}{change_suffix}"
             )
         case RuleKind.MOVE_FROM_PREVIOUS_CLOSE:
-            if change is None:
+            if change_percent is None:
                 raise ValueError("A move alert needs a change percent.")
             return (
-                f"{alert.ticker} moved {change:+.2f}% from the previous close, "
+                f"{alert.ticker} moved {change_percent:+.2f}% from the previous close, "
                 f"to {alert.price:.2f}"
             )
 
 
-def _since_close(change_percent: Decimal | None) -> str:
+def _change_suffix(change_percent: Decimal | None) -> str:
     if change_percent is None:
         return ""
     return f" ({change_percent:+.2f}% from the previous close)"

@@ -92,7 +92,7 @@ async def test_get_quote_with_gather_keeps_input_order() -> None:
         return httpx2.Response(200, json=payload)
 
     async with make_client(handler) as client:
-        quotes = await asyncio.gather(*(get_quote(client, t) for t in prices))
+        quotes = await asyncio.gather(*(get_quote(client, ticker) for ticker in prices))
 
     assert all(q is not None for q in quotes)
     assert [q.ticker for q in quotes if q] == ["ANT", "AAPL", "MSFT"]
