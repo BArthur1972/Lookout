@@ -6,7 +6,7 @@ from decimal import Decimal
 import httpx2
 import pytest
 
-from lookout.adapters.finnhub_rest import get_quote
+from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL, get_quote
 
 QUOTE_TIME = datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
 
@@ -28,7 +28,7 @@ AsyncHandler = Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]
 
 def make_client(handler: SyncHandler | AsyncHandler) -> httpx2.AsyncClient:
     return httpx2.AsyncClient(
-        base_url="https://finnhub.io/api/v1",
+        base_url=FINNHUB_BASE_URL,
         transport=httpx2.MockTransport(handler),
     )
 

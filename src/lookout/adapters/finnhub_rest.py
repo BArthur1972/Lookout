@@ -6,6 +6,8 @@ from httpx2 import AsyncClient
 
 from lookout.core.models import Quote
 
+FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
+
 
 async def get_quote(client: AsyncClient, ticker: str) -> Quote | None:
     """

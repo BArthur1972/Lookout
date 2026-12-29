@@ -9,15 +9,14 @@ from os import environ
 import httpx2
 
 from lookout.adapters.console import ConsoleNotifier
-from lookout.adapters.finnhub_rest import get_quote
+from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL, get_quote
 from lookout.adapters.finnhub_stream import FinnhubStream
 from lookout.adapters.memory import MemoryAlertState
+from lookout.adapters.telegram import TELEGRAM_BASE_URL, TelegramNotifier
 from lookout.app.engine import Engine
 from lookout.app.pipeline import run_pipeline
 from lookout.core.models import Rule, RuleKind, WatchItem
 from lookout.ports import Notifier, TradeSource
-
-FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
 
 WATCHLIST = [
     WatchItem(
@@ -35,28 +34,60 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    """Watch the tickers and print an alert when a rule fires. Stop with Ctrl+C."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
-    logging.getLogger("websockets").setLevel(logging.WARNING)
+    """Watch the tickers and send an alert when a rule fires. Stop with Ctrl+C."""
+    configure_logging()
 
     api_key = environ.get("FINNHUB_API_KEY")
     if not api_key:
         raise SystemExit("FINNHUB_API_KEY environment variable is not set")
 
+    telegram_token = environ.get("TELEGRAM_BOT_TOKEN")
+    telegram_chat_id = environ.get("TELEGRAM_CHAT_ID")
+    if bool(telegram_token) != bool(telegram_chat_id):
+        raise SystemExit(
+            "Set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or set neither"
+        )
+
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(run_with_api_key(api_key))
+        asyncio.run(run_with_api_key(api_key, telegram_token, telegram_chat_id))
     logger.info("Stopped")
 
 
-async def run_with_api_key(api_key: str) -> None:
-    async with httpx2.AsyncClient(
-        base_url=FINNHUB_BASE_URL,
-        headers={"X-Finnhub-Token": api_key},
-    ) as client:
-        await watch(client, FinnhubStream(api_key), ConsoleNotifier(), WATCHLIST)
+def configure_logging() -> None:
+    """Log at INFO level, but keep the HTTP libraries quiet."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    # httpx2 logs each request URL, and the Telegram URL contains the bot token.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    logging.getLogger("websockets").setLevel(logging.WARNING)
+
+
+async def run_with_api_key(
+    api_key: str,
+    telegram_token: str | None = None,
+    telegram_chat_id: str | None = None,
+) -> None:
+    async with (
+        httpx2.AsyncClient(
+            base_url=FINNHUB_BASE_URL,
+            headers={"X-Finnhub-Token": api_key},
+        ) as finnhub_client,
+        httpx2.AsyncClient(base_url=TELEGRAM_BASE_URL) as telegram_client,
+    ):
+        notifier = create_notifier(telegram_client, telegram_token, telegram_chat_id)
+        await watch(finnhub_client, FinnhubStream(api_key), notifier, WATCHLIST)
+
+
+def create_notifier(
+    client: httpx2.AsyncClient, token: str | None, chat_id: str | None
+) -> Notifier:
+    """Return a Telegram notifier if both values are set, else the console one."""
+    if token and chat_id:
+        return TelegramNotifier(client, token, chat_id)
+    logger.warning("Telegram is not set up, so alerts are printed to the console")
+    return ConsoleNotifier()
 
 
 async def watch(

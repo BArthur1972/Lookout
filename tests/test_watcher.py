@@ -7,8 +7,17 @@ from decimal import Decimal
 import httpx2
 import pytest
 
+from lookout.adapters.console import ConsoleNotifier
+from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL
+from lookout.adapters.telegram import TelegramNotifier
 from lookout.core.models import PriceTick, Rule, RuleKind, WatchItem
-from lookout.watcher import fetch_previous_closes, watch
+from lookout.watcher import (
+    configure_logging,
+    create_notifier,
+    fetch_previous_closes,
+    main,
+    watch,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -25,7 +34,7 @@ def make_client(previous_closes: dict[str, int | None]) -> httpx2.AsyncClient:
         return httpx2.Response(200, json=payload)
 
     return httpx2.AsyncClient(
-        base_url="https://finnhub.io/api/v1",
+        base_url=FINNHUB_BASE_URL,
         transport=httpx2.MockTransport(handler),
     )
 
@@ -104,3 +113,61 @@ async def test_a_ticker_without_a_previous_close_still_gets_its_price_rules() ->
             await watch(client, FakeSource([tick("ZZZZ", 131)]), notifier, watchlist)
 
     assert notifier.texts == ["ZZZZ is 131.00, at or above 130"]
+
+
+def test_create_notifier_uses_telegram_when_both_values_are_set() -> None:
+    client = httpx2.AsyncClient()
+
+    notifier = create_notifier(client, "token", "chat")
+
+    assert isinstance(notifier, TelegramNotifier)
+
+
+@pytest.mark.parametrize(
+    ("token", "chat_id"), [(None, None), ("token", None), (None, "chat"), ("", "")]
+)
+def test_create_notifier_uses_the_console_otherwise(
+    token: str | None, chat_id: str | None
+) -> None:
+    notifier = create_notifier(httpx2.AsyncClient(), token, chat_id)
+
+    assert isinstance(notifier, ConsoleNotifier)
+
+
+@pytest.mark.parametrize("name", ["httpx2", "websockets"])
+def test_configure_logging_silences_the_http_libraries(name: str) -> None:
+    logger = logging.getLogger(name)
+    original_level = logger.level
+    try:
+        logger.setLevel(logging.NOTSET)
+
+        configure_logging()
+
+        assert logger.level == logging.WARNING
+    finally:
+        logger.setLevel(original_level)
+
+
+def test_main_exits_when_the_finnhub_key_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("FINNHUB_API_KEY", raising=False)
+
+    with pytest.raises(SystemExit, match="FINNHUB_API_KEY"):
+        main()
+
+
+@pytest.mark.parametrize(("token", "chat_id"), [("token", None), (None, "chat")])
+def test_main_exits_when_only_one_telegram_value_is_set(
+    monkeypatch: pytest.MonkeyPatch, token: str | None, chat_id: str | None
+) -> None:
+    monkeypatch.setenv("FINNHUB_API_KEY", "key")
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    if token:
+        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", token)
+    if chat_id:
+        monkeypatch.setenv("TELEGRAM_CHAT_ID", chat_id)
+
+    with pytest.raises(SystemExit, match="TELEGRAM"):
+        main()
