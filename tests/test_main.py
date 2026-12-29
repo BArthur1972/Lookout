@@ -5,6 +5,7 @@ import httpx2
 import pytest
 
 from lookout import format_quote, main, run
+from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL
 from lookout.core.models import Quote
 
 QUOTE_TIME = datetime(2026, 12, 4, 21, 0, tzinfo=UTC)
@@ -59,7 +60,7 @@ async def test_run_prints_one_line_per_ticker_in_order(
         return httpx2.Response(200, json=payload)
 
     async with httpx2.AsyncClient(
-        base_url="https://finnhub.io/api/v1",
+        base_url=FINNHUB_BASE_URL,
         transport=httpx2.MockTransport(handler),
     ) as client:
         await run(client, ["ANT", "ZZZZ"])

@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import httpx2
 
-from lookout.adapters.finnhub_rest import get_quote
+from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL, get_quote
 from lookout.core.models import Quote
 
 TICKERS = ["ANT", "AAPL", "MSFT"]
@@ -27,7 +27,7 @@ async def run_with_api_key(api_key: str) -> None:
     Create the Finnhub client and run the application with it.
     """
     async with httpx2.AsyncClient(
-        base_url="https://finnhub.io/api/v1",
+        base_url=FINNHUB_BASE_URL,
         headers={"X-Finnhub-Token": api_key},
     ) as client:
         await run(client, TICKERS)
