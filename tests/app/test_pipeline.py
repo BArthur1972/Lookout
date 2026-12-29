@@ -129,7 +129,7 @@ async def test_alerts_arrive_in_order_and_the_cooldown_removes_duplicates() -> N
 
     await run(source, notifier)
 
-    assert [t.split(" is ")[0] for t in notifier.texts] == ["ANT", "MSFT"]
+    assert [text.split(" is ")[0] for text in notifier.texts] == ["ANT", "MSFT"]
 
 
 async def test_it_returns_after_it_delivers_every_queued_alert() -> None:

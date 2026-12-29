@@ -24,17 +24,17 @@ async def get_quote(client: AsyncClient, ticker: str) -> Quote | None:
     response = await client.get("/quote", params={"symbol": ticker})
     response.raise_for_status()
     # Whole numbers skip parse_float, so each field is wrapped in Decimal below.
-    data = json.loads(response.text, parse_float=Decimal)
+    payload = json.loads(response.text, parse_float=Decimal)
 
     # Finnhub returns 0 for the timestamp if no quote is available.
-    if data["t"] == 0:
+    if payload["t"] == 0:
         return None
 
     return Quote(
         ticker=ticker,
-        price=Decimal(data["c"]),
-        previous_close=Decimal(data["pc"]),
+        price=Decimal(payload["c"]),
+        previous_close=Decimal(payload["pc"]),
         time=datetime.fromtimestamp(
-            data["t"], tz=UTC
+            payload["t"], tz=UTC
         ),  # Finnhub returns the timestamp in seconds
     )

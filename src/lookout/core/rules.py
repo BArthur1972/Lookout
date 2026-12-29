@@ -73,11 +73,13 @@ def _is_triggered(rule: Rule, price: Decimal, change_percent: Decimal | None) ->
             return change_percent is not None and abs(change_percent) >= rule.threshold
 
 
-def _move_grew_since_last_alert(last: Decimal | None, current: Decimal | None) -> bool:
+def _move_grew_since_last_alert(
+    last_change: Decimal | None, current_change: Decimal | None
+) -> bool:
     """Return True if the move at least doubled or changed sign since the last alert."""
-    if last is None or current is None:
+    if last_change is None or current_change is None:
         return False
 
-    changed_sign = last * current < 0
-    doubled = abs(current) >= 2 * abs(last)
+    changed_sign = last_change * current_change < 0
+    doubled = abs(current_change) >= 2 * abs(last_change)
     return changed_sign or doubled

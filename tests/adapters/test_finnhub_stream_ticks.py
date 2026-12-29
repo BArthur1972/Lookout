@@ -152,7 +152,7 @@ async def test_it_yields_ticks_in_the_order_they_arrive() -> None:
 
     ticks = await take(stream, 2)
 
-    assert [t.price for t in ticks] == [Decimal(100), Decimal(101)]
+    assert [tick.price for tick in ticks] == [Decimal(100), Decimal(101)]
 
 
 async def test_it_skips_a_ping() -> None:
@@ -161,7 +161,7 @@ async def test_it_skips_a_ping() -> None:
 
     ticks = await take(stream, 1)
 
-    assert [t.price for t in ticks] == [Decimal(100)]
+    assert [tick.price for tick in ticks] == [Decimal(100)]
 
 
 async def test_it_reads_a_message_that_arrives_as_bytes() -> None:
@@ -170,7 +170,7 @@ async def test_it_reads_a_message_that_arrives_as_bytes() -> None:
 
     ticks = await take(stream, 1)
 
-    assert [t.price for t in ticks] == [Decimal(100)]
+    assert [tick.price for tick in ticks] == [Decimal(100)]
 
 
 async def test_it_logs_a_warning_and_skips_a_bad_message(
@@ -182,7 +182,7 @@ async def test_it_logs_a_warning_and_skips_a_bad_message(
     with caplog.at_level(logging.WARNING):
         ticks = await take(stream, 1)
 
-    assert [t.price for t in ticks] == [Decimal(100)]
+    assert [tick.price for tick in ticks] == [Decimal(100)]
     assert any(r.levelno == logging.WARNING for r in caplog.records)
 
 
@@ -194,7 +194,7 @@ async def test_it_reconnects_and_subscribes_again_after_the_connection_closes() 
 
     ticks = await take(make_stream(connect, sleep), 2)
 
-    assert [t.price for t in ticks] == [Decimal(100), Decimal(101)]
+    assert [tick.price for tick in ticks] == [Decimal(100), Decimal(101)]
     assert connect.urls == [URL, URL]
     assert sleep.delays == [1 + JITTER]
     assert first.exited

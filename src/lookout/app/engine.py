@@ -28,16 +28,16 @@ class Engine:
     async def process(
         self, tick: PriceTick, emit: Callable[[Alert], Awaitable[None]]
     ) -> None:
-        item = self._items.get(tick.ticker)
-        if item is None:
+        watch_item = self._items.get(tick.ticker)
+        if watch_item is None:
             return
 
         # Zero means unknown: price rules still run, and move rules are skipped.
         previous_close = self._previous_closes.get(tick.ticker, Decimal(0))
 
-        for alert in evaluate(item, previous_close, tick):
-            key = rule_key(alert.ticker, alert.rule)
-            state = await self._states.get(key)
+        for alert in evaluate(watch_item, previous_close, tick):
+            state_key = rule_key(alert.ticker, alert.rule)
+            state = await self._states.get(state_key)
 
             if not should_fire(alert, state, tick.time):
                 continue
@@ -46,5 +46,5 @@ class Engine:
             # instead of losing it.
             await emit(alert)
             await self._states.save(
-                AlertState(alert.ticker, key, tick.time, alert.change_percent)
+                AlertState(alert.ticker, state_key, tick.time, alert.change_percent)
             )

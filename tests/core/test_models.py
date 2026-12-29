@@ -60,15 +60,15 @@ RULE = Rule(RuleKind.PRICE_ABOVE, Decimal(130), timedelta(hours=1))
     ("factory", "field"),
     [
         (
-            lambda t: PriceTick("ANT", Decimal(126), Decimal(10), t),
+            lambda time: PriceTick("ANT", Decimal(126), Decimal(10), time),
             "time",
         ),
         (
-            lambda t: Alert("ANT", RULE, Decimal(131), None, t),
+            lambda time: Alert("ANT", RULE, Decimal(131), None, time),
             "time",
         ),
         (
-            lambda t: AlertState("ANT", "ANT:PRICE_ABOVE:130", t, None),
+            lambda time: AlertState("ANT", "ANT:PRICE_ABOVE:130", time, None),
             "last_fired",
         ),
     ],

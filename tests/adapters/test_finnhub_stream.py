@@ -56,7 +56,7 @@ def test_several_trades_become_several_ticks_in_order() -> None:
 
     ticks = parse_message(raw)
 
-    assert [(t.ticker, t.price) for t in ticks] == [
+    assert [(tick.ticker, tick.price) for tick in ticks] == [
         ("ANT", Decimal("10.5")),
         ("MSFT", Decimal("20.25")),
         ("ANT", Decimal("10.6")),
