@@ -3,13 +3,16 @@ import logging
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Literal
 
 import httpx2
 import pytest
+from pydantic import SecretStr
 
 from lookout.adapters.console import ConsoleNotifier
 from lookout.adapters.finnhub_rest import FINNHUB_BASE_URL
 from lookout.adapters.telegram import TelegramNotifier
+from lookout.config import Settings
 from lookout.core.models import PriceTick, Rule, RuleKind, WatchItem
 from lookout.watcher import (
     configure_logging,
@@ -115,23 +118,42 @@ async def test_a_ticker_without_a_previous_close_still_gets_its_price_rules() ->
     assert notifier.texts == ["ZZZZ is 131.00, at or above 130"]
 
 
-def test_create_notifier_uses_telegram_when_both_values_are_set() -> None:
-    client = httpx2.AsyncClient()
+def make_settings(
+    notifier: Literal["telegram", "console"],
+    token: str | None = "token",
+    chat_id: str | None = "chat",
+) -> Settings:
+    return Settings.model_construct(
+        finnhub_api_key=SecretStr("key"),
+        notifier=notifier,
+        telegram_bot_token=None if token is None else SecretStr(token),
+        telegram_chat_id=chat_id,
+        stale_after_seconds=150,
+    )
 
-    notifier = create_notifier(client, "token", "chat")
+
+def test_create_notifier_returns_the_telegram_notifier() -> None:
+    notifier = create_notifier(httpx2.AsyncClient(), make_settings("telegram"))
 
     assert isinstance(notifier, TelegramNotifier)
 
 
-@pytest.mark.parametrize(
-    ("token", "chat_id"), [(None, None), ("token", None), (None, "chat"), ("", "")]
-)
-def test_create_notifier_uses_the_console_otherwise(
-    token: str | None, chat_id: str | None
-) -> None:
-    notifier = create_notifier(httpx2.AsyncClient(), token, chat_id)
+def test_create_notifier_returns_the_console_notifier() -> None:
+    notifier = create_notifier(httpx2.AsyncClient(), make_settings("console"))
 
     assert isinstance(notifier, ConsoleNotifier)
+
+
+@pytest.mark.parametrize(
+    ("token", "chat_id"), [(None, "chat"), ("token", None)], ids=["no_token", "no_chat"]
+)
+def test_create_notifier_rejects_a_telegram_setup_with_a_missing_value(
+    token: str | None, chat_id: str | None
+) -> None:
+    settings = make_settings("telegram", token, chat_id)
+
+    with pytest.raises(ValueError, match="bot token"):
+        create_notifier(httpx2.AsyncClient(), settings)
 
 
 @pytest.mark.parametrize("name", ["httpx2", "websockets"])
@@ -148,26 +170,10 @@ def test_configure_logging_silences_the_http_libraries(name: str) -> None:
         logger.setLevel(original_level)
 
 
-def test_main_exits_when_the_finnhub_key_is_missing(
+def test_main_exits_when_the_settings_are_invalid(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("FINNHUB_API_KEY", raising=False)
 
     with pytest.raises(SystemExit, match="FINNHUB_API_KEY"):
-        main()
-
-
-@pytest.mark.parametrize(("token", "chat_id"), [("token", None), (None, "chat")])
-def test_main_exits_when_only_one_telegram_value_is_set(
-    monkeypatch: pytest.MonkeyPatch, token: str | None, chat_id: str | None
-) -> None:
-    monkeypatch.setenv("FINNHUB_API_KEY", "key")
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    if token:
-        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", token)
-    if chat_id:
-        monkeypatch.setenv("TELEGRAM_CHAT_ID", chat_id)
-
-    with pytest.raises(SystemExit, match="TELEGRAM"):
         main()
